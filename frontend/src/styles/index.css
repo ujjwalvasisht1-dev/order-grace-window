@@ -1,0 +1,152 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Roboto', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: #f1f3f6;
+}
+
+/* Mobile app container */
+.mobile-container {
+  max-width: 430px;
+  margin: 0 auto;
+  min-height: 100vh;
+  background: white;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 4px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #888;
+  border-radius: 2px;
+}
+
+/* Timer animation */
+@keyframes timer-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 0.8;
+  }
+}
+
+.timer-pulse {
+  animation: timer-pulse 1s ease-in-out infinite;
+}
+
+/* Success animation */
+@keyframes success-check {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.success-check {
+  animation: success-check 0.5s ease-out forwards;
+}
+
+/* Slide up animation */
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.slide-up {
+  animation: slide-up 0.3s ease-out forwards;
+}
+
+/* Fade in animation */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.fade-in {
+  animation: fade-in 0.3s ease-out forwards;
+}
+
+/* Button press effect */
+.btn-press:active {
+  transform: scale(0.98);
+}
+
+/* Flipkart yellow button */
+.btn-flipkart-yellow {
+  @apply bg-flipkart-yellow text-black font-medium py-3 px-6 rounded;
+  @apply transition-all duration-200;
+}
+
+.btn-flipkart-yellow:hover {
+  filter: brightness(0.95);
+}
+
+.btn-flipkart-yellow:active {
+  transform: scale(0.98);
+}
+
+/* Flipkart blue button */
+.btn-flipkart-blue {
+  @apply bg-flipkart-blue text-white font-medium py-3 px-6 rounded;
+  @apply transition-all duration-200;
+}
+
+.btn-flipkart-blue:hover {
+  filter: brightness(1.1);
+}
+
+.btn-flipkart-blue:active {
+  transform: scale(0.98);
+}
+
+/* Card styles */
+.card {
+  @apply bg-white rounded-lg shadow-sm border border-gray-100;
+}
+
+/* System log colors */
+.log-checkout { color: #2874f0; }
+.log-oms { color: #ff9f00; }
+.log-promise { color: #388e3c; }
+.log-ff { color: #9c27b0; }
+.log-wms { color: #e91e63; }
+.log-app { color: #607d8b; }
+
