@@ -307,7 +307,7 @@ app.post('/api/reset', (req, res) => {
   orders.clear();
   systemLogs.length = 0;
   
-  // Reset inventory to initial state
+  // Reset inventory to initial state (all products)
   const initialInventory = {
     'DS001': {
       'P001': { quantity: 25, softLocked: 0 },
@@ -319,7 +319,30 @@ app.post('/api/reset', (req, res) => {
       'P007': { quantity: 40, softLocked: 0 },
       'P008': { quantity: 20, softLocked: 0 },
       'P009': { quantity: 35, softLocked: 0 },
-      'P010': { quantity: 50, softLocked: 0 }
+      'P010': { quantity: 50, softLocked: 0 },
+      'P011': { quantity: 28, softLocked: 0 },
+      'P012': { quantity: 32, softLocked: 0 },
+      'P013': { quantity: 15, softLocked: 0 },
+      'P014': { quantity: 45, softLocked: 0 },
+      'P015': { quantity: 60, softLocked: 0 },
+      'P016': { quantity: 55, softLocked: 0 },
+      'P017': { quantity: 40, softLocked: 0 },
+      'P018': { quantity: 25, softLocked: 0 },
+      'P019': { quantity: 18, softLocked: 0 },
+      'P020': { quantity: 30, softLocked: 0 },
+      'P021': { quantity: 22, softLocked: 0 },
+      'P022': { quantity: 20, softLocked: 0 },
+      'P023': { quantity: 15, softLocked: 0 },
+      'P024': { quantity: 35, softLocked: 0 },
+      'P025': { quantity: 28, softLocked: 0 },
+      'P026': { quantity: 32, softLocked: 0 },
+      'P027': { quantity: 30, softLocked: 0 },
+      'P028': { quantity: 12, softLocked: 0 },
+      'P029': { quantity: 20, softLocked: 0 },
+      'P030': { quantity: 45, softLocked: 0 },
+      'P031': { quantity: 38, softLocked: 0 },
+      'P032': { quantity: 10, softLocked: 0 },
+      'P033': { quantity: 25, softLocked: 0 }
     },
     'DS002': {
       'P001': { quantity: 20, softLocked: 0 },
@@ -331,7 +354,30 @@ app.post('/api/reset', (req, res) => {
       'P007': { quantity: 30, softLocked: 0 },
       'P008': { quantity: 18, softLocked: 0 },
       'P009': { quantity: 28, softLocked: 0 },
-      'P010': { quantity: 45, softLocked: 0 }
+      'P010': { quantity: 45, softLocked: 0 },
+      'P011': { quantity: 22, softLocked: 0 },
+      'P012': { quantity: 28, softLocked: 0 },
+      'P013': { quantity: 0, softLocked: 0 },
+      'P014': { quantity: 35, softLocked: 0 },
+      'P015': { quantity: 50, softLocked: 0 },
+      'P016': { quantity: 48, softLocked: 0 },
+      'P017': { quantity: 32, softLocked: 0 },
+      'P018': { quantity: 20, softLocked: 0 },
+      'P019': { quantity: 12, softLocked: 0 },
+      'P020': { quantity: 25, softLocked: 0 },
+      'P021': { quantity: 18, softLocked: 0 },
+      'P022': { quantity: 15, softLocked: 0 },
+      'P023': { quantity: 10, softLocked: 0 },
+      'P024': { quantity: 28, softLocked: 0 },
+      'P025': { quantity: 22, softLocked: 0 },
+      'P026': { quantity: 26, softLocked: 0 },
+      'P027': { quantity: 24, softLocked: 0 },
+      'P028': { quantity: 8, softLocked: 0 },
+      'P029': { quantity: 15, softLocked: 0 },
+      'P030': { quantity: 40, softLocked: 0 },
+      'P031': { quantity: 32, softLocked: 0 },
+      'P032': { quantity: 5, softLocked: 0 },
+      'P033': { quantity: 20, softLocked: 0 }
     },
     'DS003': {
       'P001': { quantity: 22, softLocked: 0 },
@@ -343,7 +389,30 @@ app.post('/api/reset', (req, res) => {
       'P007': { quantity: 35, softLocked: 0 },
       'P008': { quantity: 15, softLocked: 0 },
       'P009': { quantity: 30, softLocked: 0 },
-      'P010': { quantity: 40, softLocked: 0 }
+      'P010': { quantity: 40, softLocked: 0 },
+      'P011': { quantity: 25, softLocked: 0 },
+      'P012': { quantity: 30, softLocked: 0 },
+      'P013': { quantity: 12, softLocked: 0 },
+      'P014': { quantity: 40, softLocked: 0 },
+      'P015': { quantity: 55, softLocked: 0 },
+      'P016': { quantity: 50, softLocked: 0 },
+      'P017': { quantity: 35, softLocked: 0 },
+      'P018': { quantity: 22, softLocked: 0 },
+      'P019': { quantity: 15, softLocked: 0 },
+      'P020': { quantity: 28, softLocked: 0 },
+      'P021': { quantity: 20, softLocked: 0 },
+      'P022': { quantity: 18, softLocked: 0 },
+      'P023': { quantity: 12, softLocked: 0 },
+      'P024': { quantity: 32, softLocked: 0 },
+      'P025': { quantity: 25, softLocked: 0 },
+      'P026': { quantity: 28, softLocked: 0 },
+      'P027': { quantity: 27, softLocked: 0 },
+      'P028': { quantity: 10, softLocked: 0 },
+      'P029': { quantity: 18, softLocked: 0 },
+      'P030': { quantity: 42, softLocked: 0 },
+      'P031': { quantity: 35, softLocked: 0 },
+      'P032': { quantity: 8, softLocked: 0 },
+      'P033': { quantity: 22, softLocked: 0 }
     }
   };
   

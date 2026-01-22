@@ -56,15 +56,15 @@ function createOrder(orderData, io) {
     history: [{
       state: OrderState.GRACE_HOLD,
       timestamp: now.toISOString(),
-      note: 'Order created, grace window started'
+      note: 'Order created, OMS grace window started (30s)'
     }]
   };
   
   orders.set(orderId, order);
   
-  // Log system interactions
-  logSystemInteraction('CHECKOUT', 'OMS', 'ORDER_CREATED', { orderId, amount: order.currentAmount });
-  logSystemInteraction('OMS', 'PROMISE', 'INITIATE_SOFT_RESERVE', { orderId, items: order.items });
+  // Log system interactions - Correct flow: CHECKOUT → OMS
+  logSystemInteraction('CHECKOUT', 'OMS', 'ORDER_RECEIVED', { orderId, amount: order.currentAmount });
+  logSystemInteraction('OMS', 'OMS', 'GRACE_WINDOW_STARTED', { orderId, duration: '30 seconds' });
   
   // Emit to connected clients
   if (io) {
@@ -105,7 +105,7 @@ function updateOrderState(orderId, newState, note, io) {
   return order;
 }
 
-function pauseGraceWindow(orderId, io) {
+function pauseGraceWindow(orderId, action, io) {
   const order = orders.get(orderId);
   if (!order) return null;
   
@@ -113,7 +113,8 @@ function pauseGraceWindow(orderId, io) {
   order.state = OrderState.MODIFYING;
   order.updatedAt = new Date().toISOString();
   
-  logSystemInteraction('APP', 'OMS', 'GRACE_WINDOW_PAUSED', { orderId });
+  logSystemInteraction('APP', 'OMS', `USER_ACTION: ${action}`, { orderId });
+  logSystemInteraction('OMS', 'OMS', 'GRACE_WINDOW_PAUSED', { orderId, action });
   
   if (io) {
     io.emit('order_update', order);
@@ -133,12 +134,16 @@ function confirmOrder(orderId, io) {
   order.history.push({
     state: OrderState.RELEASED,
     timestamp: new Date().toISOString(),
-    note: 'Customer confirmed order, released to fulfillment'
+    note: 'Customer confirmed, OMS released to fulfillment'
   });
   
-  logSystemInteraction('APP', 'OMS', 'ORDER_CONFIRMED', { orderId });
-  logSystemInteraction('OMS', 'FF', 'RELEASE_ORDER', { orderId });
-  logSystemInteraction('FF', 'WMS', 'COMMIT_INVENTORY', { orderId, items: order.items });
+  // Correct flow: OMS → FF → WMS + CL
+  logSystemInteraction('APP', 'OMS', 'CONFIRM_ORDER', { orderId });
+  logSystemInteraction('OMS', 'OMS', 'GRACE_WINDOW_ENDED', { orderId, reason: 'User confirmed' });
+  logSystemInteraction('OMS', 'FF', 'RELEASE_ORDER', { orderId, items: order.items.length });
+  logSystemInteraction('FF', 'WMS', 'CREATE_PICK_LIST', { orderId, items: order.items });
+  logSystemInteraction('FF', 'CL', 'CREATE_DELIVERY_EXPECTATION', { orderId, address: order.address?.type });
+  logSystemInteraction('WMS', 'WMS', 'RESERVE_INVENTORY', { orderId, status: 'COMMITTED' });
   
   if (io) {
     io.emit('order_update', order);
@@ -158,16 +163,84 @@ function cancelOrder(orderId, io) {
   order.history.push({
     state: OrderState.CANCELLED,
     timestamp: new Date().toISOString(),
-    note: 'Customer cancelled order during grace window'
+    note: 'Customer cancelled during grace window - NO FF/WMS/CL'
   });
   
-  logSystemInteraction('APP', 'OMS', 'CANCEL_REQUEST', { orderId });
-  logSystemInteraction('OMS', 'PROMISE', 'RELEASE_RESERVATION', { orderId });
-  logSystemInteraction('PROMISE', 'WMS', 'UNLOCK_INVENTORY', { orderId, items: order.items });
+  // Correct flow: OMS → CHECKOUT (refund) → STOP (no FF, WMS, CL)
+  logSystemInteraction('APP', 'OMS', 'CANCEL_ORDER', { orderId });
+  logSystemInteraction('OMS', 'OMS', 'GRACE_WINDOW_ENDED', { orderId, reason: 'Cancelled' });
   logSystemInteraction('OMS', 'CHECKOUT', 'INITIATE_REFUND', { orderId, amount: order.currentAmount });
+  logSystemInteraction('CHECKOUT', 'CHECKOUT', 'REFUND_PROCESSED', { orderId, amount: order.currentAmount, status: 'SUCCESS' });
+  logSystemInteraction('OMS', 'OMS', 'ORDER_TERMINATED', { orderId, note: 'Flow stopped at OMS - No FF/WMS/CL' });
   
   if (io) {
     io.emit('order_update', order);
+    io.emit('system_log', systemLogs.slice(-10));
+  }
+  
+  return order;
+}
+
+function initiateAddressChange(orderId, io) {
+  const order = orders.get(orderId);
+  if (!order) return null;
+  
+  // OMS → Promise to find darkstore in new cluster
+  logSystemInteraction('OMS', 'PROMISE', 'QUERY_DARKSTORE_FOR_ADDRESS', { orderId });
+  
+  if (io) {
+    io.emit('system_log', systemLogs.slice(-10));
+  }
+  
+  return order;
+}
+
+function completeAddressChange(orderId, newAddress, newDarkStoreId, unavailableItems, io) {
+  const order = orders.get(orderId);
+  if (!order) return null;
+  
+  const previousDarkStore = order.darkStoreId;
+  order.address = newAddress;
+  order.darkStoreId = newDarkStoreId;
+  order.updatedAt = new Date().toISOString();
+  
+  // Promise returns darkstore and availability info
+  logSystemInteraction('PROMISE', 'OMS', 'DARKSTORE_FOUND', { 
+    orderId, 
+    darkStoreId: newDarkStoreId,
+    unavailableItems: unavailableItems?.length || 0
+  });
+  
+  if (unavailableItems && unavailableItems.length > 0) {
+    logSystemInteraction('PROMISE', 'APP', 'SHOW_UNAVAILABLE_ITEMS', { 
+      orderId, 
+      items: unavailableItems.map(i => i.name)
+    });
+  }
+  
+  order.history.push({
+    state: order.state,
+    timestamp: new Date().toISOString(),
+    note: `Address changed. Dark store: ${previousDarkStore} → ${newDarkStoreId}`
+  });
+  
+  if (io) {
+    io.emit('order_update', order);
+    io.emit('system_log', systemLogs.slice(-10));
+  }
+  
+  return order;
+}
+
+function initiateAddItems(orderId, io) {
+  const order = orders.get(orderId);
+  if (!order) return null;
+  
+  // OMS → Promise to show product catalog
+  logSystemInteraction('OMS', 'PROMISE', 'REQUEST_PRODUCT_CATALOG', { orderId, darkStoreId: order.darkStoreId });
+  logSystemInteraction('PROMISE', 'APP', 'SHOW_PRODUCT_CATALOG', { orderId, darkStoreId: order.darkStoreId });
+  
+  if (io) {
     io.emit('system_log', systemLogs.slice(-10));
   }
   
@@ -191,12 +264,14 @@ function updateOrderItems(orderId, newItems, newAmount, io) {
     note: `Items updated. Amount change: ${diff >= 0 ? '+' : ''}₹${diff}`
   });
   
-  logSystemInteraction('APP', 'OMS', 'UPDATE_ITEMS', { orderId, itemCount: newItems.length });
-  logSystemInteraction('OMS', 'PROMISE', 'UPDATE_RESERVATION', { orderId, items: newItems });
-  logSystemInteraction('OMS', 'CHECKOUT', diff > 0 ? 'COLLECT_DIFFERENTIAL' : 'PROCESS_PARTIAL_REFUND', { 
-    orderId, 
-    amount: Math.abs(diff) 
-  });
+  // User modified items, now checkout handles payment
+  logSystemInteraction('APP', 'OMS', 'ITEMS_MODIFIED', { orderId, itemCount: newItems.length, amountChange: diff });
+  
+  if (diff > 0) {
+    logSystemInteraction('OMS', 'CHECKOUT', 'COLLECT_ADDITIONAL_PAYMENT', { orderId, amount: diff });
+  } else if (diff < 0) {
+    logSystemInteraction('OMS', 'CHECKOUT', 'PROCESS_PARTIAL_REFUND', { orderId, amount: Math.abs(diff) });
+  }
   
   if (io) {
     io.emit('order_update', order);
@@ -221,15 +296,6 @@ function updateOrderAddress(orderId, newAddress, newDarkStoreId, io) {
     note: `Address changed. Dark store: ${previousDarkStore} → ${newDarkStoreId}`
   });
   
-  logSystemInteraction('APP', 'CHECKOUT', 'ADDRESS_CHANGE_REQUEST', { orderId, newAddress: newAddress.id });
-  logSystemInteraction('CHECKOUT', 'PROMISE', 'TRIANGULATE_DARKSTORE', { orderId, pincode: newAddress.pincode });
-  logSystemInteraction('PROMISE', 'OMS', 'NEW_DARKSTORE_ASSIGNED', { orderId, darkStoreId: newDarkStoreId });
-  logSystemInteraction('OMS', 'WMS', 'TRANSFER_RESERVATION', { 
-    orderId, 
-    from: previousDarkStore, 
-    to: newDarkStoreId 
-  });
-  
   if (io) {
     io.emit('order_update', order);
     io.emit('system_log', systemLogs.slice(-10));
@@ -247,13 +313,17 @@ function finalizeModification(orderId, io) {
   order.history.push({
     state: OrderState.RELEASED,
     timestamp: new Date().toISOString(),
-    note: 'Modification completed, order released to fulfillment'
+    note: 'Modification completed, OMS released to fulfillment'
   });
   
-  logSystemInteraction('APP', 'OMS', 'MODIFICATION_COMPLETE', { orderId });
-  logSystemInteraction('OMS', 'FF', 'RELEASE_ORDER', { orderId });
-  logSystemInteraction('FF', 'WMS', 'COMMIT_INVENTORY', { orderId, items: order.items });
-  logSystemInteraction('FF', 'WMS', 'START_PICKING', { orderId });
+  // Checkout confirms to OMS, then OMS → FF → WMS + CL
+  logSystemInteraction('CHECKOUT', 'OMS', 'PAYMENT_CONFIRMED', { orderId, amount: order.currentAmount });
+  logSystemInteraction('OMS', 'OMS', 'MODIFICATION_COMPLETE', { orderId });
+  logSystemInteraction('OMS', 'FF', 'RELEASE_ORDER', { orderId, items: order.items.length });
+  logSystemInteraction('FF', 'WMS', 'CREATE_PICK_LIST', { orderId, items: order.items });
+  logSystemInteraction('FF', 'CL', 'CREATE_DELIVERY_EXPECTATION', { orderId, address: order.address?.type });
+  logSystemInteraction('WMS', 'WMS', 'RESERVE_INVENTORY', { orderId, status: 'COMMITTED' });
+  logSystemInteraction('WMS', 'WMS', 'ASSIGN_PICKER', { orderId, status: 'PICKING_STARTED' });
   
   if (io) {
     io.emit('order_update', order);
@@ -277,10 +347,12 @@ module.exports = {
   pauseGraceWindow,
   confirmOrder,
   cancelOrder,
+  initiateAddressChange,
+  completeAddressChange,
+  initiateAddItems,
   updateOrderItems,
   updateOrderAddress,
   finalizeModification,
   getSystemLogs,
   logSystemInteraction
 };
-
